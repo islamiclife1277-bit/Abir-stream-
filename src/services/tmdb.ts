@@ -267,19 +267,48 @@ export function getStillUrl(
   return path ? `${TMDB_IMAGE_BASE}/${size}${path}` : null;
 }
 
-export type StreamServerId = 'server1' | 'server2' | 'server3';
+export type StreamServerId = 'server1' | 'server2' | 'server3' | 'server4';
 
 export interface StreamServerOption {
   id: StreamServerId;
   label: string;
   subtitle: string;
+  defaultAdBlock: boolean;
 }
 
 export const STREAM_SERVERS: StreamServerOption[] = [
-  { id: 'server1', label: 'Server 1', subtitle: 'BingeAPI - Primary' },
-  { id: 'server2', label: 'Server 2', subtitle: '2Embed - Hindi / Multi-Audio' },
-  { id: 'server3', label: 'Server 3', subtitle: 'VidSrc - Backup' },
+  {
+    id: 'server1',
+    label: 'Server 1',
+    subtitle: 'Hindi / Multi-Audio',
+    defaultAdBlock: false,
+  },
+  {
+    id: 'server2',
+    label: 'Server 2',
+    subtitle: 'VidLink - Multi-Audio & Ad-Free',
+    defaultAdBlock: true,
+  },
+  {
+    id: 'server3',
+    label: 'Server 3',
+    subtitle: 'BingeAPI - Ad-Free',
+    defaultAdBlock: true,
+  },
+  {
+    id: 'server4',
+    label: 'Server 4',
+    subtitle: 'VidSrc - Backup',
+    defaultAdBlock: true,
+  },
 ];
+
+export function getServerDefaultAdBlock(serverId: StreamServerId): boolean {
+  return (
+    STREAM_SERVERS.find((server) => server.id === serverId)?.defaultAdBlock ??
+    true
+  );
+}
 
 export function getStreamEmbedUrl(
   serverId: StreamServerId,
@@ -295,13 +324,17 @@ export function getStreamEmbedUrl(
   switch (serverId) {
     case 'server1':
       return mediaType === 'tv'
-        ? `https://bingeapi.st/embed/tv/${safeId}/${safeSeason}/${safeEpisode}?color=e50914&autoplay=1`
-        : `https://bingeapi.st/embed/movie/${safeId}?color=e50914&autoplay=1`;
-    case 'server2':
-      return mediaType === 'tv'
         ? `https://www.2embed.cc/embedtv/${safeId}&s=${safeSeason}&e=${safeEpisode}`
         : `https://www.2embed.cc/embed/${safeId}`;
+    case 'server2':
+      return mediaType === 'tv'
+        ? `https://vidlink.pro/tv/${safeId}/${safeSeason}/${safeEpisode}?primaryColor=e50914&autoplay=true`
+        : `https://vidlink.pro/movie/${safeId}?primaryColor=e50914&autoplay=true`;
     case 'server3':
+      return mediaType === 'tv'
+        ? `https://bingeapi.st/embed/tv/${safeId}/${safeSeason}/${safeEpisode}?color=e50914&autoplay=1`
+        : `https://bingeapi.st/embed/movie/${safeId}?color=e50914&autoplay=1`;
+    case 'server4':
       return mediaType === 'tv'
         ? `https://vidsrc.cc/v2/embed/tv/${safeId}/${safeSeason}/${safeEpisode}`
         : `https://vidsrc.cc/v2/embed/movie/${safeId}`;
@@ -314,7 +347,7 @@ export function getBingeEmbedUrl(
   season = 1,
   episode = 1,
 ): string {
-  return getStreamEmbedUrl('server1', id, mediaType, season, episode);
+  return getStreamEmbedUrl('server3', id, mediaType, season, episode);
 }
 
 export function formatYear(dateStr: string | null | undefined): string {

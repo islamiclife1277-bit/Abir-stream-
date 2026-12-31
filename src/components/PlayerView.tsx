@@ -4,9 +4,12 @@ import {
   ChevronLeft,
   ChevronRight,
   Film,
+  Headphones,
   Loader2,
   Play,
   RotateCcw,
+  ShieldCheck,
+  ShieldOff,
   Star,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
@@ -18,6 +21,7 @@ import {
   formatRating,
   formatRuntime,
   getBackdropUrl,
+  getServerDefaultAdBlock,
   getStillUrl,
   getStreamEmbedUrl,
   STREAM_SERVERS,
@@ -65,6 +69,9 @@ export function PlayerView({
   const [iframeLoaded, setIframeLoaded] = useState(false);
   const [reloadNonce, setReloadNonce] = useState(0);
   const [activeServer, setActiveServer] = useState<StreamServerId>('server1');
+  const [enableAdBlock, setEnableAdBlock] = useState<boolean>(() =>
+    getServerDefaultAdBlock('server1'),
+  );
 
   const isTv = item.media_type === 'tv';
 
@@ -77,7 +84,14 @@ export function PlayerView({
     setIframeLoaded(false);
     setReloadNonce(0);
     setActiveServer('server1');
+    setEnableAdBlock(getServerDefaultAdBlock('server1'));
   }, [item.id, item.media_type, initialSeason, initialEpisode]);
+
+  const handleServerChange = (serverId: StreamServerId) => {
+    setActiveServer(serverId);
+    setEnableAdBlock(getServerDefaultAdBlock(serverId));
+    setIframeLoaded(false);
+  };
 
   // Fetch full details and recommendations.
   useEffect(() => {
@@ -173,10 +187,10 @@ export function PlayerView({
     [activeServer, item.id, item.media_type, selectedSeason, selectedEpisode],
   );
 
-  // Reset iframe loading state whenever the embed URL changes.
+  // Reset iframe loading state whenever the embed URL or sandbox setting changes.
   useEffect(() => {
     setIframeLoaded(false);
-  }, [embedUrl, reloadNonce]);
+  }, [embedUrl, reloadNonce, enableAdBlock]);
 
   const displayTitle = details?.title || item.title;
   const displayOverview = details?.overview || item.overview;
@@ -274,7 +288,7 @@ export function PlayerView({
           )}
 
           <iframe
-            key={`${embedUrl}-${reloadNonce}`}
+            key={`${embedUrl}-${reloadNonce}-${enableAdBlock ? 'sb' : 'open'}`}
             src={embedUrl}
             title={
               isTv
@@ -285,22 +299,88 @@ export function PlayerView({
             allowFullScreen
             frameBorder={0}
             referrerPolicy="strict-origin-when-cross-origin"
+            sandbox={
+              enableAdBlock
+                ? 'allow-scripts allow-same-origin allow-forms allow-presentation'
+                : undefined
+            }
             onLoad={() => setIframeLoaded(true)}
             className="relative z-20 h-full w-full border-0"
           />
         </div>
 
+        {/* Audio Track Helper Bar */}
+        <div className="mx-4 mt-3 flex items-center gap-2.5 rounded-lg border border-white/10 bg-[#141414] px-3.5 py-2.5 text-xs text-neutral-300 sm:mx-0 sm:px-4 sm:text-sm">
+          <Headphones
+            className="h-4 w-4 shrink-0 text-[#E50914]"
+            aria-hidden="true"
+          />
+          <p className="leading-snug">
+            <span className="font-semibold text-white">
+              Change Audio (Hindi/English):
+            </span>{' '}
+            Tap the Settings (⚙️) or Audio icon inside the player corner.
+          </p>
+        </div>
+
         {/* Server Switcher Bar */}
         <div
-          className="mt-4 flex flex-col gap-3 rounded-lg border border-white/10 bg-[#141414] p-3 mx-4 sm:mx-0 sm:flex-row sm:items-center sm:justify-between sm:px-4 sm:py-3"
+          className="mx-4 mt-3 flex flex-col gap-3 rounded-lg border border-white/10 bg-[#141414] p-3 sm:mx-0 sm:px-4 sm:py-3.5"
           role="group"
           aria-label="Select streaming server"
         >
-          <span className="shrink-0 text-xs font-medium text-neutral-400 sm:text-sm">
-            Servers
-          </span>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <span className="shrink-0 text-xs font-medium text-neutral-400 sm:text-sm">
+              Servers
+            </span>
 
-          <div className="grid grid-cols-1 gap-2 sm:flex sm:flex-wrap sm:items-center sm:gap-2">
+            {/* Smart Sandbox Ad-Block Shield Toggle */}
+            <button
+              type="button"
+              role="switch"
+              aria-checked={enableAdBlock}
+              onClick={() => setEnableAdBlock((prev) => !prev)}
+              className={`inline-flex min-h-[40px] shrink-0 items-center gap-2 whitespace-nowrap rounded-md border px-3 py-1.5 text-xs font-medium transition-colors sm:text-sm ${
+                enableAdBlock
+                  ? 'border-[#E50914]/50 bg-[#E50914]/15 text-white'
+                  : 'border-white/15 bg-white/5 text-neutral-300 hover:bg-white/10 hover:text-white'
+              }`}
+            >
+              {enableAdBlock ? (
+                <ShieldCheck
+                  className="h-4 w-4 shrink-0 text-[#E50914]"
+                  aria-hidden="true"
+                />
+              ) : (
+                <ShieldOff
+                  className="h-4 w-4 shrink-0 text-neutral-400"
+                  aria-hidden="true"
+                />
+              )}
+              <span>Ad-Block Shield</span>
+              <span
+                className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors ${
+                  enableAdBlock ? 'bg-[#E50914]' : 'bg-neutral-700'
+                }`}
+                aria-hidden="true"
+              >
+                <span
+                  className={`inline-block h-3.5 w-3.5 rounded-full bg-white transition-transform ${
+                    enableAdBlock ? 'translate-x-[18px]' : 'translate-x-1'
+                  }`}
+                />
+              </span>
+              <span
+                className={`min-w-[26px] text-left text-[11px] font-semibold tabular-nums ${
+                  enableAdBlock ? 'text-white' : 'text-neutral-400'
+                }`}
+              >
+                {enableAdBlock ? 'ON' : 'OFF'}
+              </span>
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
             {STREAM_SERVERS.map((server) => {
               const isActive = activeServer === server.id;
               return (
@@ -308,20 +388,22 @@ export function PlayerView({
                   key={server.id}
                   type="button"
                   aria-pressed={isActive}
-                  onClick={() => setActiveServer(server.id)}
-                  className={`flex min-h-[44px] items-center justify-between gap-2 whitespace-nowrap rounded-md px-3.5 py-2 text-left text-xs font-semibold transition-colors duration-150 sm:min-h-[40px] sm:justify-center sm:text-sm ${
+                  onClick={() => handleServerChange(server.id)}
+                  className={`flex min-h-[44px] flex-col items-start justify-center rounded-md px-3.5 py-2 text-left transition-colors duration-150 ${
                     isActive
                       ? 'bg-[#E50914] text-white'
                       : 'bg-white/5 text-neutral-200 hover:bg-white/12 hover:text-white'
                   }`}
                 >
-                  <span>{server.label}</span>
+                  <span className="text-xs font-semibold leading-tight sm:text-sm">
+                    {server.label}
+                  </span>
                   <span
-                    className={`font-normal ${
+                    className={`mt-0.5 text-[11px] leading-tight sm:text-xs ${
                       isActive ? 'text-white/90' : 'text-neutral-400'
                     }`}
                   >
-                    ({server.subtitle})
+                    {server.subtitle}
                   </span>
                 </button>
               );
