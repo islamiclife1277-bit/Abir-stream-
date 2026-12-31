@@ -1,0 +1,6 @@
+{
+  "name": "CineStream",
+  "description": "Stream movies and TV series with instant search, curated carousels, and full-screen episode playback.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
