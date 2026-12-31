@@ -6,13 +6,15 @@ import {
   Film,
   Headphones,
   Loader2,
+  Maximize2,
+  Minimize2,
   Play,
   RotateCcw,
   ShieldCheck,
   ShieldOff,
   Star,
 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   fetchMediaDetails,
   fetchRecommendations,
@@ -72,8 +74,32 @@ export function PlayerView({
   const [enableAdBlock, setEnableAdBlock] = useState<boolean>(() =>
     getServerDefaultAdBlock('server1'),
   );
+  // Extra vertical height on mobile portrait prevents 3rd-party embed menus
+  // (e.g. 2Embed Audio list vs. Servers/Quality panel) from overlapping inside a ~200px 16:9 box.
+  const [isTallMobile, setIsTallMobile] = useState(true);
+  const playerContainerRef = useRef<HTMLDivElement | null>(null);
 
   const isTv = item.media_type === 'tv';
+
+  const handleEnterFullscreen = () => {
+    const el = playerContainerRef.current as
+      | (HTMLDivElement & {
+          webkitRequestFullscreen?: () => Promise<void> | void;
+        })
+      | null;
+    if (!el) return;
+    if (document.fullscreenElement) {
+      void document.exitFullscreen?.();
+      return;
+    }
+    if (el.requestFullscreen) {
+      void el.requestFullscreen().catch(() => {
+        // Ignore if browser/WebView blocks fullscreen on wrapper.
+      });
+    } else if (el.webkitRequestFullscreen) {
+      void el.webkitRequestFullscreen();
+    }
+  };
 
   // Reset state when switching to a different movie or series.
   useEffect(() => {
@@ -261,9 +287,14 @@ export function PlayerView({
         )}
       </div>
 
-      {/* Responsive 16:9 BingeAPI Video Player */}
+      {/* Responsive Video Player (extra vertical room on mobile portrait for embed menus) */}
       <section aria-label="Video player" className="mx-auto w-full max-w-6xl sm:px-6 lg:px-8">
-        <div className="relative aspect-video w-full overflow-hidden bg-black sm:rounded-xl sm:border sm:border-white/10">
+        <div
+          ref={playerContainerRef}
+          className={`relative w-full overflow-hidden bg-black sm:aspect-video sm:h-auto sm:min-h-0 sm:max-h-none sm:rounded-xl sm:border sm:border-white/10 ${
+            isTallMobile ? 'h-[46vh] min-h-[340px] max-h-[440px]' : 'aspect-video'
+          }`}
+        >
           {!iframeLoaded && (
             <div className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center bg-[#0F0F0F]">
               {displayBackdrop && (
@@ -310,17 +341,49 @@ export function PlayerView({
         </div>
 
         {/* Audio Track Helper Bar */}
-        <div className="mx-4 mt-3 flex items-center gap-2.5 rounded-lg border border-white/10 bg-[#141414] px-3.5 py-2.5 text-xs text-neutral-300 sm:mx-0 sm:px-4 sm:text-sm">
-          <Headphones
-            className="h-4 w-4 shrink-0 text-[#E50914]"
-            aria-hidden="true"
-          />
-          <p className="leading-snug">
-            <span className="font-semibold text-white">
-              Change Audio (Hindi/English):
-            </span>{' '}
-            Tap the Settings (⚙️) or Audio icon inside the player corner.
-          </p>
+        <div className="mx-4 mt-3 flex flex-col gap-2.5 rounded-lg border border-white/10 bg-[#141414] px-3.5 py-2.5 text-xs text-neutral-300 sm:mx-0 sm:flex-row sm:items-center sm:justify-between sm:px-4 sm:text-sm">
+          <div className="flex items-start gap-2.5 sm:items-center">
+            <Headphones
+              className="mt-0.5 h-4 w-4 shrink-0 text-[#E50914] sm:mt-0"
+              aria-hidden="true"
+            />
+            <p className="leading-snug">
+              <span className="font-semibold text-white">
+                Change Audio (Hindi/English):
+              </span>{' '}
+              Tap Settings (⚙️) or Audio inside the player. If menus overlap on
+              2Embed, use Tall View, Full Screen, or switch to Server 2 (VidLink).
+            </p>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-2 self-end sm:self-auto">
+            <button
+              type="button"
+              onClick={() => setIsTallMobile((prev) => !prev)}
+              aria-pressed={isTallMobile}
+              className="inline-flex min-h-[36px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-white/15 bg-white/5 px-2.5 py-1.5 text-xs font-medium text-neutral-200 transition-colors hover:bg-white/10 hover:text-white sm:hidden"
+            >
+              {isTallMobile ? (
+                <>
+                  <Minimize2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  16:9 View
+                </>
+              ) : (
+                <>
+                  <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  Tall View
+                </>
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={handleEnterFullscreen}
+              className="inline-flex min-h-[36px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-white/15 bg-white/5 px-2.5 py-1.5 text-xs font-medium text-neutral-200 transition-colors hover:bg-white/10 hover:text-white"
+            >
+              <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
+              Full Screen
+            </button>
+          </div>
         </div>
 
         {/* Server Switcher Bar */}
